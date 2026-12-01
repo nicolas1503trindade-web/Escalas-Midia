@@ -1,40 +1,38 @@
 # Escalas Mídia
 
-Sistema web responsivo para escalas do Ministério de Mídia, com funções PC, Notebook e Câmera.
+Sistema web responsivo para as escalas do Ministério de Mídia, com funções **PC, Notebook e Câmera**.
 
-## Recursos incluídos
+## Recursos
 - Login e cadastro de membros pelo Supabase Auth.
 - Perfis de administrador e membro.
-- Criação de cultos regulares, extraordinários, semanas especiais e eventos.
-- Escalas para qualquer data e horário.
-- Regra no banco de dados para impedir a mesma pessoa em duas funções no mesmo culto (`unique(service_id, member_id)`).
-- Solicitação de troca com motivo e indicação opcional de substituto.
-- Aprovação/recusa de solicitações pelo administrador.
-- Visualização de escalas e das próprias funções.
+- Criação de cultos regulares, extraordinários, semanas especiais e eventos em qualquer data/horário.
+- Escalas para PC, Notebook e Câmera.
+- A mesma pessoa não pode ocupar duas funções no mesmo culto.
+- Membros podem solicitar troca, informar o motivo e sugerir substituto.
+- Administrador pode aprovar ou recusar solicitações.
+- Atualização em tempo real pelo Supabase.
 
-## Configuração
-1. Crie um projeto no Supabase.
-2. Abra o SQL Editor e execute `supabase/schema.sql`.
-3. Copie `.env.example` para `.env` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` com a URL e a chave pública (anon/publishable) do projeto.
-4. Instale Node.js (versão LTS).
-5. No terminal, dentro da pasta:
+## Rodar localmente
+1. Instale Node.js LTS.
+2. Copie `.env.example` para `.env`.
+3. Preencha:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` (chave pública `sb_publishable_`)
+4. No terminal, execute:
    ```bash
    npm install
    npm run dev
    ```
-6. Para publicar, envie o projeto ao GitHub e conecte o repositório ao Vercel ou Netlify. Configure as mesmas variáveis de ambiente no painel de hospedagem.
 
-## Tornar o primeiro administrador
-Depois de criar a conta normalmente, execute no SQL Editor:
-```sql
-update public.profiles
-set role = 'admin'
-where email = 'seu-email@exemplo.com';
-```
-Saia e entre novamente no site.
+## Banco de dados
+O banco deste projeto já foi criado no Supabase. O arquivo `supabase/schema.sql` documenta as tabelas, políticas RLS e configuração de tempo real.
 
-## Observações de segurança
-- Use somente a chave pública anon/publishable no frontend.
-- Nunca coloque `service_role` no site.
-- As políticas RLS protegem operações administrativas.
-- A aprovação de troca atualiza a pessoa atribuída quando há substituto indicado. Se a solicitação for aprovada sem indicação, o administrador deve editar a escala e definir o substituto manualmente.
+## Publicar na Vercel
+1. Importe este repositório na Vercel.
+2. Framework preset: **Vite**.
+3. Build command: `npm run build`.
+4. Output directory: `dist`.
+5. Em Environment Variables, adicione `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+6. Clique em Deploy.
+
+**Segurança:** nunca coloque a chave `sb_secret_` ou `service_role` no frontend ou no GitHub.
