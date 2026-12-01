@@ -10,6 +10,7 @@ const today = new Date().toISOString().slice(0,10);
 export default function App() {
   const [session,setSession] = useState(null);
   const [profile,setProfile] = useState(null);
+  const [profileError,setProfileError] = useState('');
   const [services,setServices] = useState([]);
   const [members,setMembers] = useState([]);
   const [requests,setRequests] = useState([]);
@@ -45,13 +46,26 @@ export default function App() {
 
   async function loadData() {
     setLoading(true);
-    const [{data:p},{data:s},{data:m},{data:r}] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id',session.user.id).maybeSingle(),
+    const [profileResult, servicesResult, membersResult, requestsResult] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,email,role').eq('id',session.user.id).maybeSingle(),
       supabase.from('services').select('*, assignments(*, profiles(full_name))').order('service_date',{ascending:true}),
       supabase.from('profiles').select('id,full_name,email,role').order('full_name'),
       supabase.from('swap_requests').select('*, services(title,service_date), requester:profiles!swap_requests_requester_id_fkey(full_name), suggested:profiles!swap_requests_suggested_member_id_fkey(full_name)').order('created_at',{ascending:false})
     ]);
-    setProfile(p); setServices(s||[]); setMembers(m||[]); setRequests(r||[]); setLoading(false);
+    if (profileResult.error) {
+      setProfileError(profileResult.error.message);
+      setProfile(null);
+    } else {
+      setProfileError('');
+      setProfile(profileResult.data);
+    }
+    if (servicesResult.error) setNotice('Erro ao carregar escalas: ' + servicesResult.error.message);
+    if (membersResult.error) setNotice('Erro ao carregar equipe: ' + membersResult.error.message);
+    if (requestsResult.error) setNotice('Erro ao carregar solicitações: ' + requestsResult.error.message);
+    setServices(servicesResult.data||[]);
+    setMembers(membersResult.data||[]);
+    setRequests(requestsResult.data||[]);
+    setLoading(false);
   }
 
   async function signIn(e) {
@@ -94,6 +108,17 @@ export default function App() {
     <aside className="sidebar"><Brand/><div className="side-label">MENU PRINCIPAL</div><button className={tab==='escala'?'nav active':'nav'} onClick={()=>setTab('escala')}><CalendarDays/> Escalas</button><button className={tab==='minhas'?'nav active':'nav'} onClick={()=>setTab('minhas')}><Users/> Minhas funções</button>{isAdmin&&<><div className="side-label">ADMINISTRAÇÃO</div><button className={tab==='pedidos'?'nav active':'nav'} onClick={()=>setTab('pedidos')}><RefreshCw/> Pedidos de troca <span className="count">{requests.filter(r=>r.status==='pending').length}</span></button><button className={tab==='equipe'?'nav active':'nav'} onClick={()=>setTab('equipe')}><Users/> Equipe</button></>}<div className="side-bottom"><div className="user-chip"><div className="avatar">{(profile?.full_name||session.user.email)[0].toUpperCase()}</div><div><b>{profile?.full_name||session.user.email}</b><small>{isAdmin?'Administrador':'Membro'}</small></div></div><button className="nav" onClick={signOut}><LogOut/> Sair</button></div></aside>
     <main className="main"><header className="topbar"><div><p className="eyebrow">PAINEL DO MINISTÉRIO</p><h1>{tab==='escala'?'Escalas':tab==='minhas'?'Minhas funções':tab==='pedidos'?'Solicitações de troca':'Equipe'}</h1></div><div className="top-actions"><span className="live-dot">● Sincronizado</span>{isAdmin&&<button className="primary" onClick={()=>setShowCreate(true)}><Plus size={17}/> Nova escala</button>}</div></header>
     {notice&&<div className="notice-banner"><AlertCircle size={17}/>{notice}<button onClick={()=>setNotice('')}><X size={16}/></button></div>}
+    {!loading&&!isAdmin&&<div className="notice-banner" style={{display:'block',lineHeight:1.6}}>
+      <b>Diagnóstico da conta</b><br/>
+      Login: {session.user.email||'sem e-mail'}<br/>
+      ID do login: {session.user.id}<br/>
+      Perfil encontrado: {profile?'sim':'não'}<br/>
+      ID do perfil: {profile?.id||'não encontrado'}<br/>
+      E-mail do perfil: {profile?.email||'não encontrado'}<br/>
+      Função lida pelo site: {profile?.role||'nenhuma'}<br/>
+      {profileError&&<>Erro ao consultar perfil: {profileError}</>}
+      {!profileError&&!profile&&'O site não encontrou um perfil associado a este login.'}
+    </div>}
     {loading?<div className="empty">Carregando escalas...</div>:<>
     {tab==='escala'&&<><div className="welcome"><div><span className="eyebrow light">ORGANIZAÇÃO • SERVIÇO • COMUNHÃO</span><h2>Uma equipe, um propósito.</h2><p>Confira as próximas programações do Ministério de Mídia.</p></div><div className="welcome-icon"><CalendarDays size={54}/></div></div><div className="section-head"><div><h2>Próximas programações</h2><p className="muted">Quarta, sexta, sábado, domingo e eventos especiais.</p></div></div><div className="service-list">{services.filter(s=>s.service_date>=today).map(s=><ServiceCard key={s.id} service={s} currentUser={session.user.id} onUnavailable={()=>setShowUnavailable(s)} isAdmin={isAdmin}/>) }{services.filter(s=>s.service_date>=today).length===0&&<div className="empty">Nenhuma escala publicada ainda.</div>}</div></>}
     {tab==='minhas'&&<div className="service-list">{myAssignments.map(a=><div className="simple-card"><b>{a.role}</b><span>{a.service.title} • {fmt(a.service.service_date)}</span></div>)}{!myAssignments.length&&<div className="empty">Você ainda não possui funções escaladas.</div>}</div>}
