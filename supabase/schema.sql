@@ -90,7 +90,17 @@ drop policy if exists "admins review requests" on public.swap_requests;
 create policy "admins review requests" on public.swap_requests
 for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
-do $$
+
+-- Permissões SQL para usuários autenticados.
+-- As políticas RLS acima continuam controlando quais linhas cada usuário pode acessar.
+grant usage on schema public to authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.services to authenticated;
+grant select, insert, update, delete on public.assignments to authenticated;
+grant select, insert, update, delete on public.swap_requests to authenticated;
+grant execute on function public.is_admin() to authenticated;
+
+do $
 begin
   alter publication supabase_realtime add table public.services;
 exception when duplicate_object then null;
